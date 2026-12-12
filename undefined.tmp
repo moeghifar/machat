@@ -1,0 +1,73 @@
+{
+  "accounts": [],
+  "blur": {
+    "enabled": true,
+    "list_name": true,
+    "list_photo": true,
+    "list_message": true,
+    "chat_title": true,
+    "chat_name": true,
+    "chat_photo": true,
+    "chat_message": true,
+    "chat_media": true,
+    "hover_reveal": true,
+    "typing": true,
+    "mode": "blur",
+    "color": "#f5c542",
+    "list": true,
+    "chat": true
+  },
+  "ai": {
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "base_url": "",
+    "oai_model": "",
+    "n": 50,
+    "mask": false,
+    "audit_content": false,
+    "tone": "neutral",
+    "instructions": "",
+    "context": ""
+  },
+  "lock": {
+    "enabled": false,
+    "on_start": true,
+    "idle_min": 0,
+    "method": "pin",
+    "on_minimize": false,
+    "anim": true,
+    "style": "classic"
+  },
+  "agent": {
+    "patterns": "",
+    "intent_url": "",
+    "rag_url": "",
+    "rules": []
+  },
+  "autoreply": {
+    "allow": "",
+    "groups": false,
+    "per_chat_hour": 3,
+    "global_hour": 20,
+    "min_gap_s": 30,
+    "quiet_from": "",
+    "quiet_to": "",
+    "min_conf": 0.7,
+    "max_errors": 3,
+    "human_idle_s": 120,
+    "settle_s": 3,
+    "reply_all": false
+  },
+  "perf": {
+    "low_memory": false,
+    "suspend_min": 0
+  },
+  "clip": {
+    "watch": false
+  },
+  "panel_open": false,
+  "download_dir": "",
+  "download_ask": false,
+  "update_check": true,
+  "removed": []
+}

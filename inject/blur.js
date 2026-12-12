@@ -1,10 +1,19 @@
 (function () {
 const MC = (globalThis.__machatLib ||= {});
 MC.state = {
-  enabled: true, names: true, avatars: true, previews: true, messages: true, media: true, hover_reveal: true, typing: true,
+  enabled: true, list_name: true, list_photo: true, list_message: true, chat_title: true, chat_name: true, chat_photo: true, chat_message: true, chat_media: true,
+  hover_reveal: true, typing: true,
   mode: 'blur', color: '#f5c542', list: true, chat: true, focused: true, n: 50,
 };
-const CATS = ['names', 'avatars', 'previews', 'messages', 'media'];
+// What each column's switches cover, as selector categories (MC.SEL.blur). Flag = column + '_' + part.
+// = PARTS in electron/settings.js
+MC.PARTS = {
+  list: { name: ['names'], photo: ['avatars'], message: ['previews'] },
+  chat: { title: ['titles'], name: ['names'], photo: ['avatars'], message: ['messages'], media: ['media'] },
+};
+// Categories censored in a column under these settings.
+const catsOn = (s, col) => Object.entries(MC.PARTS[col]).flatMap(([p, cats]) => (s[col + '_' + p] ? cats : []));
+const sel = (group, c, col) => ((MC.SEL[group] || {})[c] || {})[col] || []; // a service may lack a category
 const COLS = ['list', 'chat'];
 // Pictures and icons: "solid" paints their silhouette; text gets a highlighter block behind transparent glyphs.
 const VISUAL = new Set(['avatars', 'media']);
@@ -17,8 +26,7 @@ MC.colOn = (s, col) => !!s[col];
 MC.censoring = (s) => COLS.some((c) => MC.colOn(s, c));
 
 // Per mode: what covers the content, and what undoes it while hovered.
-// Text is never filtered in blur mode: the glyphs are made transparent and replaced by their own
-// shadow, so bubbles, backgrounds and layout are untouched. Pictures and icons get a real filter.
+// Blur filters the target element itself (text spans, pictures, icons); bubbles and layout around it stay as they are.
 function look(mode, visual, color) {
   const lk = look1(mode, visual, color);
   // Covered text can't be selected (and copied out) until revealed.
@@ -53,8 +61,9 @@ function look1(mode, visual, color) {
   }
   return visual
     ? ['filter: blur(6px) !important;', 'filter: none !important;']
-    : ['-webkit-text-fill-color: transparent !important; text-shadow: 0 0 14px currentColor !important;',
-       '-webkit-text-fill-color: currentcolor !important; text-shadow: none !important;'];
+    // Text: a real filter on the text element, like halftone. The old trick (transparent glyphs + a blurred
+    // text-shadow) left text readable wherever the page styles its own text fill or shadow.
+    : ['filter: blur(5px) !important;', 'filter: none !important;'];
 }
 
 MC.MODES = ['blur', 'solid', 'scramble', 'glyph', 'bars', 'halftone', 'pixel']; // = BLUR_MODES in electron/settings.js
@@ -73,18 +82,15 @@ MC.blurCss = function (state) {
         if (visual) continue; // coarse covers the whole column in one go, filtered like a picture
         targets = S.coarse[col];
       } else {
-        for (const c of CATS) {
-          if (!state[c]) continue;
-          if (VISUAL.has(c) === visual) targets.push(...S.blur[c][col]);
-          if (visual) targets.push(...((S.inline[c] || {})[col] || [])); // emoji pictures inside text
+        for (const c of catsOn(state, col)) {
+          if (VISUAL.has(c) === visual) targets.push(...sel('blur', c, col));
+          if (visual) targets.push(...sel('inline', c, col)); // emoji pictures inside text
         }
       }
       if (!targets.length) continue;
       const lk = look(mode, visual || MC.COARSE, color);
       if (!lk) continue;
       const [cover, reveal] = lk;
-      // Blur mode on text also covers every descendant: a child that sets its own fill colour cannot leak.
-      if (mode === 'blur' && !visual && !MC.COARSE) targets = targets.flatMap((t) => [t, t + ' *']);
       css += targets.map((t) => pre + t).join(',\n') + ' { ' + cover + ' }\n';
       // Solid on text: only the outermost span paints. A nested span's own rounded block over its parent's
       // left seams mid-line; the parent's inline background already covers its children.
@@ -100,7 +106,7 @@ MC.blurCss = function (state) {
     }
   }
   // Typing stays readable when asked: undo the text cover inside the message box (scramble never rewrites it).
-  if (state.typing === false && state.messages && !MC.COARSE) {
+  if (state.typing === false && state.chat_message && !MC.COARSE) {
     const t = look(mode, false, color), v = look(mode, true, color); // text and picture (emoji) reveals
     const box = 'html.mc-chat #main ' + S.composer; // #main outranks the cover rules, which use it too
     if (t) css += box + ', ' + box + ' * { ' + t[1] + ' }\n' + box + ' img { ' + v[1] + ' }\n';
@@ -186,7 +192,7 @@ let scrObs = null, scrQueued = false, hovered = null;
 function scrTargets(s) {
   if (s.mode !== 'scramble' || MC.COARSE) return '';
   const out = [];
-  for (const col of COLS) if (MC.colOn(s, col)) for (const c of CATS) if (s[c] && !VISUAL.has(c)) out.push(...MC.SEL.blur[c][col]);
+  for (const col of COLS) if (MC.colOn(s, col)) for (const c of catsOn(s, col)) if (!VISUAL.has(c)) out.push(...sel('blur', c, col));
   return out.join(',');
 }
 MC.scramble = function () {

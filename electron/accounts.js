@@ -15,11 +15,10 @@ export function makeAccounts(ctx) {
     whatsapp: read(ctx.root, ['selectors', 'blur', 'notify', 'reader', 'draft', 'aibutton', 'boot']),
     telegram: read(ctx.root, ['selectors-tg', 'blur', 'notify', 'boot']),
     mattermost: read(ctx.root, ['selectors-mm', 'blur', 'notify', 'boot']),
+    discord: read(ctx.root, ['selectors-dc', 'blur', 'notify', 'boot']),
+    slack: read(ctx.root, ['selectors-sl', 'blur', 'notify', 'boot']),
+    instagram: read(ctx.root, ['selectors-ig', 'blur', 'notify', 'boot']),
   };
-  // Discord, Slack, Mattermost: no selectors, so no censor, reader or AI button; notify.js still redacts nothing (censoring off).
-  // ponytail: censor is off on these services; add selectors-<svc>.js + blur + boot when someone needs it.
-  INIT.instagram = INIT.discord = INIT.slack = '(function(){const MC=(globalThis.__machatLib||={});MC.censoring=()=>false;'
-    + 'window.__machat={apply(s){MC.state={...MC.state,...s};}};})();\n' + read(ctx.root, ['notify']);
   const UA = accountUA(process.versions.chrome);
   const views = new Map(); // id -> WebContentsView
   const partitionDir = (id) => path.join(ctx.userData, 'Partitions', 'acct-' + id);
@@ -32,7 +31,7 @@ export function makeAccounts(ctx) {
     const win = ctx.win();
     if (!win) return;
     const [w, h] = win.getContentSize();
-    const r = viewRect(w, h, ctx.settings().panel_open);
+    const r = viewRect(w, h, ctx.settings().panel_open, ctx.state.ribbon);
     for (const [id, v] of views) {
       v.setBounds(r);
       const show = id === ctx.state.active && !ctx.state.overlay && !ctx.state.locked;

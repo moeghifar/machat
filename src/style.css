@@ -24,6 +24,7 @@
   --r-lg: 18px; --r-md: 12px; --r-sm: 10px; --r-pill: 999px;
   --ease: cubic-bezier(.22, 1, .36, 1); --ease-out: cubic-bezier(.22, 1, .36, 1); --t-fast: 180ms; --t-med: 320ms;
   --topbar-h: 48px;
+  --ribbon-h: 36px; /* = RIBBON in electron/util.js */
   --panel-w: 380px;
 
   /* ---- 2. semantic (light) ---- */
@@ -823,3 +824,73 @@ textarea.input { resize: vertical; min-height: 72px; line-height: 1.5; }
 .files-name:focus-visible { box-shadow: var(--focus-ring); border-radius: 4px; }
 .files-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .files-err { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
+
+/* Update ribbon: a full-width band under the top bar; main moves the account view down by --ribbon-h. */
+.shell.has-ribbon { grid-template-rows: var(--topbar-h) var(--ribbon-h) minmax(0, 1fr); grid-template-areas: "top" "ribbon" "content"; }
+.shell.has-ribbon.panel-open { grid-template-areas: "top top" "ribbon ribbon" "content panel"; }
+.ribbon {
+  grid-area: ribbon; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-2) 0 var(--sp-3);
+  height: var(--ribbon-h); background: var(--accent); color: var(--btn-primary-fg); font-size: var(--fs-sm); font-weight: 600;
+  background-image: repeating-linear-gradient(-45deg, transparent 0 14px, color-mix(in srgb, var(--btn-primary-fg) 12%, transparent) 14px 28px);
+  animation: ribbon-in .25s ease-out;
+}
+.ribbon.bad { background: var(--danger); }
+.ribbon > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ribbon-msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ribbon-bar { flex: 0 1 160px; height: 6px; border-radius: var(--r-pill); background: color-mix(in srgb, currentColor 25%, transparent); overflow: hidden; }
+.ribbon-bar i { display: block; height: 100%; background: currentColor; transition: width .2s; }
+.ribbon-actions { margin-left: auto; display: flex; gap: 6px; }
+.ribbon .btn.sm { min-height: 26px; }
+.ribbon .btn.primary { background: var(--btn-primary-fg); color: var(--accent); box-shadow: none; }
+.ribbon .btn:not(.primary) { background: transparent; color: inherit; border-color: color-mix(in srgb, currentColor 45%, transparent); }
+@keyframes ribbon-in { from { transform: translateY(-100%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ribbon { animation: none; } .ribbon-bar i { transition: none; } }
+
+/* Censor menu: main button + caret in the top bar, the detailed menu drops below them. */
+.topbar { position: relative; z-index: 7; } /* the censor menu drops over the ribbon and the content (lock screen is z 10) */
+.cmenu-wrap { position: relative; }
+.cb.cmenu-caret { padding: 0 7px; margin-left: -2px; }
+.cb.cmenu-caret svg { width: 16px; height: 16px; stroke-width: 2.2; }
+.cb.cmenu-caret.on { background: var(--surface); color: var(--text); box-shadow: none; }
+.cmenu {
+  position: fixed; z-index: 7; top: calc(var(--topbar-h) + var(--sp-2)); right: var(--sp-2); width: calc(var(--panel-w) - 2 * var(--sp-2)); max-height: calc(100vh - var(--topbar-h) - 2 * var(--sp-2)); overflow-y: auto;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow);
+  -webkit-app-region: no-drag; user-select: none; overflow-x: hidden; animation: cmenu-in .14s ease-out;
+}
+.cmenu-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--border); }
+.cmenu-head b { font-size: var(--fs-md); font-weight: 650; margin-right: auto; }
+.cmenu-sec { padding: var(--sp-3) var(--sp-4); }
+.cmenu-sec + .cmenu-sec { border-top: 1px solid var(--border); }
+.cmenu-sec-head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.cmenu-ico { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); }
+.cmenu-ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.cmenu-ico svg .r { fill: currentColor; stroke: none; }
+.cmenu-title { font-size: var(--fs-sm); font-weight: 650; margin-right: auto; }
+.cmenu-parts { display: flex; flex-wrap: wrap; gap: 6px; }
+.cmenu .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; background: var(--surface-2); color: var(--text-2); }
+.cmenu .chip:hover { color: var(--text); }
+.cmenu .chip.on { background: var(--accent-soft); color: var(--accent-text); }
+.chip-box { width: 12px; height: 12px; border-radius: 4px; border: 1.5px solid currentColor; }
+.chip.on .chip-box { background: currentColor; box-shadow: inset 0 0 0 2px var(--accent-soft); }
+.cmenu .chip:focus-visible, .cmenu .btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.cmenu-foot { margin: 0; padding: var(--sp-2) var(--sp-4) var(--sp-3); font-size: var(--fs-xs); color: var(--text-2); }
+@keyframes cmenu-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .cmenu { animation: none; } }
+
+/* More than 4 accounts: the others sit in an overlapping stack that fans out on hover or keyboard focus. */
+.stack { display: flex; align-items: center; flex: none; padding: 0 4px; height: 34px; border: 1px solid var(--border); border-radius: var(--r-pill); }
+.stack-ico { width: 28px; height: 28px; padding: 0; flex: none; display: grid; place-items: center; border: 2px solid var(--surface); border-radius: 50%; background: var(--surface); cursor: pointer;
+  margin-left: -14px; transition: margin var(--t-med) var(--ease), transform var(--t-med) var(--ease); }
+.stack-ico:first-child { margin-left: 0; }
+.stack-ico .svc-ico { width: 24px; height: 24px; display: block; }
+.stack:hover .stack-ico, .stack:focus-within .stack-ico { margin-left: 4px; }
+.stack:hover .stack-ico:first-child, .stack:focus-within .stack-ico:first-child { margin-left: 0; }
+.stack-ico:hover:not(:disabled), .stack-ico:focus-visible { transform: translateY(-2px); border-color: var(--accent); }
+.stack-ico:disabled { cursor: default; opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .stack-ico { transition: none; } }
+.shell.has-ribbon .cmenu { top: calc(var(--topbar-h) + var(--ribbon-h) + var(--sp-2)); }
+
+/* Floating censor menu page (#censor-menu): transparent around the panel; the view sits over the live chat. */
+html.popup, html.popup body, html.popup #root { background: transparent !important; overflow: hidden; }
+.cmenu-float { padding: 4px 12px 20px; }
+.cmenu-float .cmenu { position: static; width: auto; max-height: none; }

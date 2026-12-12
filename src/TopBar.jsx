@@ -2,6 +2,7 @@ import { createSignal, createEffect, onMount, onCleanup, For, Show } from "solid
 import { api, on, win } from "./ipc.js";
 import { maxButton } from "./winstate.js";
 import { censorOk, aiOk as aiSvc } from "../electron/caps.js";
+import CensorMenu from "./CensorMenu.jsx";
 
 export const SERVICE_NAME = { whatsapp: "WhatsApp", telegram: "Telegram", discord: "Discord", slack: "Slack", mattermost: "Mattermost", instagram: "Instagram" };
 export const acctName = (a) => a.name?.trim() || `${SERVICE_NAME[a.service] ?? "Account"} ${a.n}`;
@@ -115,9 +116,14 @@ export default function TopBar(p) {
   const active = () => p.accounts.find((a) => a.id === p.active);
   const aiOk = () => aiSvc(active()?.service);
   const svcName = () => SERVICE_NAME[active()?.service];
-  const noBlur = () => (censorOk(active()?.service) ? "" : `Blur isn't available for ${svcName()}`);
+  const noBlur = () => (censorOk(active()?.service) ? "" : `Censor isn't available for ${svcName()}`);
   const b = () => p.blur;
   const onAcct = (id) => !p.home && !p.settingsOpen && p.active === id;
+  // More than 4 accounts: all but the open one collapse into a stack of icons that fans out on hover.
+  const STACK_AT = 4;
+  const many = () => p.accounts.length > STACK_AT;
+  const shown = () => (many() ? p.accounts.filter((a) => onAcct(a.id)) : p.accounts);
+  const stacked = () => (many() ? p.accounts.filter((a) => !onAcct(a.id)) : []);
 
   onMount(() => {
     const refresh = () => api.windowState().then(setWs).catch(() => {});
@@ -161,7 +167,20 @@ export default function TopBar(p) {
           disabled={p.locked} aria-label="Home" title="Home: your accounts, and add new ones" data-testid="tb-home" onClick={p.onHome}>
           <span class="tile-ico is-home"><Icon name="home" /></span><span>Home</span>
         </button>
-        <For each={p.accounts}>
+        <Show when={stacked().length}>
+          <div class="stack" role="group" aria-label={`${stacked().length} more accounts`} data-testid="tb-stack">
+            <For each={stacked()}>
+              {(a) => (
+                <button type="button" class="stack-ico" role="tab" aria-selected="false" disabled={p.locked} aria-label={acctName(a)}
+                  title={acctName(a)} data-testid={`acct-${a.n}`} data-service={a.service}
+                  onClick={() => p.onSelect(a.id)} onContextMenu={(e) => remove(e, a.id)}>
+                  <ServiceIcon service={a.service} />
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
+        <For each={shown()}>
           {(a) => (
             <button type="button" class="tile" classList={{ active: onAcct(a.id) }} role="tab"
               aria-selected={onAcct(a.id) ? "true" : "false"}
@@ -176,12 +195,7 @@ export default function TopBar(p) {
       </div>
       <div class="topbar-space" />
 
-      <div class="cg" role="group" aria-label="Censor" title={noBlur() || undefined}>
-        <Show when={noBlur()}><span class="pill-tag" data-testid="tb-noblur">Blur doesn't work in this app</span></Show>
-        <Pill locked={p.locked} icon="list" label="List" aria="Censor contact list" title={noBlur() || "Censor the chat list"} on={b().list} pressed={b().list} disabled={!!noBlur()} testid="tb-list" onClick={() => p.onColumn("list", !b().list)} />
-        <Pill locked={p.locked} icon="chat" label="Chat" aria="Censor open chat" title={noBlur() || "Censor the open chat"} on={b().chat} pressed={b().chat} disabled={!!noBlur()} testid="tb-chat" onClick={() => p.onColumn("chat", !b().chat)} />
-        <Pill locked={p.locked} icon="all" label="All" aria="Censor everything" title={noBlur() || "Censor everything: list, chat and media (Ctrl+Shift+X)"} on={b().enabled} pressed={b().enabled} disabled={!!noBlur()} testid="rail-blur" onClick={p.onBlur} />
-      </div>
+      <CensorMenu blur={b()} disabled={noBlur()} locked={p.locked} open={p.censorOpen} onOpen={p.onCensorOpen} onToggle={p.onBlur} onEdit={p.onCensor} />
       <div class="cg">
         <Pill locked={p.locked} icon="ai" label={p.agentWatch ? "AI · watch" : p.agentOn ? "AI · auto" : "AI"} aria="AI panel"
           title={p.agentWatch ? "Watch all is on: matching chat previews against your rules (never sends)" : p.agentOn ?"Auto-assist is on: drafting suggestions (never sends)" : aiOk() ? "AI assistant" : `AI assist isn't available for ${svcName()}`} on={p.panelOpen || p.agentOn} pressed={p.panelOpen}
@@ -194,7 +208,7 @@ export default function TopBar(p) {
       </div>
       <Show when={p.update?.newer}>
         <div class="cg">
-          <Pill locked={p.locked} icon="up" label={`v${p.update.latest}`} aria={`Machat ${p.update.latest} is available`} title={`Machat ${p.update.latest} is available (you have ${p.update.current}). Open the download page.`} on testid="tb-update" onClick={p.onUpdate} />
+          <Pill locked={p.locked} icon="up" label={`v${p.update.latest}`} aria={`Machat ${p.update.latest} is available`} title={`Machat ${p.update.latest} is available (you have ${p.update.current}). ${p.update.auto ? "Update now" : "Open the download page"}.`} on testid="tb-update" onClick={p.onUpdate} />
         </div>
       </Show>
       <div class="cg">

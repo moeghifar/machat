@@ -1,6 +1,6 @@
 {
   "name": "machat",
-  "version": "0.0.4",
+  "version": "0.1.0",
   "private": true,
   "description": "A private, focused desktop workspace for WhatsApp, Telegram, Instagram, Discord, Slack and Mattermost",
   "author": "moeghifar",
@@ -36,8 +36,18 @@
       "!electron/scenario*.js",
       "!dist/assets/*.woff"
     ],
-    "electronLanguages": ["en-US", "id"],
+    "electronLanguages": [
+      "en-US",
+      "id"
+    ],
     "compression": "maximum",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "moeghifar",
+        "repo": "machat"
+      }
+    ],
     "directories": {
       "output": "release"
     },
@@ -65,5 +75,8 @@
       ],
       "icon": "electron/icon.png"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

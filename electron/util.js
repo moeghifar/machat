@@ -7,6 +7,7 @@ const parse = (u) => { try { return new URL(u); } catch { return null; } };
 
 export const TOPBAR = 48; // must equal --topbar-h in src/style.css
 export const PANEL_W = 380;
+export const RIBBON = 36; // must equal --ribbon-h in src/style.css: the update banner under the top bar
 export const WA_URL = 'https://web.whatsapp.com/';
 export const TG_URL = 'https://web.telegram.org/k/';
 const URLS = { whatsapp: WA_URL, telegram: TG_URL, discord: 'https://discord.com/app', slack: 'https://app.slack.com/client', instagram: 'https://www.instagram.com/direct/inbox/' };
@@ -56,11 +57,11 @@ export function safeExternal(url) {
 export const idleIds = (ids, active, seen, min, now) =>
   min > 0 ? ids.filter((id) => id !== active && seen.has(id) && now - seen.get(id) >= min * 60_000) : [];
 
-/** Account view rect for a content size in DIPs: under the top bar, left of the AI panel when it is open. */
-export const viewRect = (w, h, panelOpen) => ({
-  x: 0, y: TOPBAR,
+/** Account view rect for a content size in DIPs: under the top bar (and the update ribbon), left of the AI panel when it is open. */
+export const viewRect = (w, h, panelOpen, ribbon = false) => ({
+  x: 0, y: TOPBAR + (ribbon ? RIBBON : 0),
   width: Math.max(1, w - (panelOpen ? PANEL_W : 0)),
-  height: Math.max(1, h - TOPBAR),
+  height: Math.max(1, h - TOPBAR - (ribbon ? RIBBON : 0)),
 });
 
 /** Downloads land in `dir` under the suggested file name only (no dirs, leading dots or control chars), never overwriting. */

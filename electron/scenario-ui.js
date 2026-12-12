@@ -273,7 +273,7 @@ export async function runUi(m) {
 
     // ---- 2. Censor ----
     await tab('censor');
-    for (const k of ['list', 'chat', 'typing', 'names', 'previews', 'avatars', 'messages', 'media']) await sw('blur-' + k, (s) => s.blur[k]);
+    for (const k of ['list', 'chat', 'typing', 'list_name', 'list_photo', 'list_message', 'chat_title', 'chat_name', 'chat_photo', 'chat_message', 'chat_media']) await sw('blur-' + k, (s) => s.blur[k]);
     await sw('blur-hover', (s) => s.blur.hover_reveal);
     await sw('blur-enabled', (s) => s.blur.enabled);
     for (const mode of ['solid', 'scramble', 'blur', 'solid']) ok(`censor style -> ${mode}`, await choose('censor-mode', mode) && disk().blur.mode === mode, { disk: disk().blur.mode, errs: take() });
@@ -282,7 +282,7 @@ export async function runUi(m) {
     ok('censor colour well is shown and reachable (picker itself NOT driven)', !!well && well.shown && well.hit, well);
     await shot('censor-solid');
     await choose('censor-mode', 'blur');
-    for (const [id, get] of [['tb-list', (s) => s.blur.list], ['tb-chat', (s) => s.blur.chat], ['rail-blur', (s) => s.blur.enabled]]) await sw(id, get);
+    for (const [id, get] of [['rail-blur', (s) => s.blur.enabled]]) await sw(id, get);
 
     // ---- 3. AI ----
     ok('AI tab', (await tab('ai')) === 'page', null);
@@ -424,7 +424,7 @@ export async function runUi(m) {
       { status: lockStatus(), viewVisible: view().getVisible(), focus: await focus(), errs: take() });
     // Behind the lock nothing changes.
     const before = JSON.stringify(disk());
-    await click('tb-list'); await click('rail-blur'); await key('X', ['control', 'shift']); await click('rail-settings'); await click('rail-ai');
+    await click('rail-blur'); await key('X', ['control', 'shift']); await click('rail-settings'); await click('rail-ai');
     ok('f2 locked: top bar pills and Ctrl+Shift+X change nothing, Settings stays hidden', JSON.stringify(disk()) === before && m.state.locked && !view().getVisible() && !(await sh(`!!document.querySelector('.lock ~ * [data-testid="settings"]')`)),
       { refused: take(), lockScreen: await has('lock-screen') });
     await click('pin-field');

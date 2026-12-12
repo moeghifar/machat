@@ -10,8 +10,9 @@ MC.SEL = {
   blur: {
     names: {
       list: ['#column-left .chatlist-chat .peer-title'],                       // VERIFY (unverified guess)
-      chat: ['#column-center .chat-info .peer-title', '#column-center .bubble .peer-title'], // VERIFY (unverified guess)
+      chat: ['#column-center .bubble .peer-title'], // VERIFY (unverified guess)
     },
+    titles: { list: [], chat: ['#column-center .chat-info .peer-title'] }, // VERIFY (unverified guess)
     avatars: {
       list: ['#column-left .chatlist-chat avatar-element', '#column-left .chatlist-chat .avatar'], // VERIFY (unverified guess)
       chat: ['#column-center .chat-info avatar-element', '#column-center .bubble avatar-element'], // VERIFY (unverified guess)
@@ -32,7 +33,8 @@ MC.SEL = {
   },
   // Pictures inside text (emoji): filtered like media, under the category of the text they sit in.
   inline: {
-    names:    { list: ['#column-left .chatlist-chat .peer-title img', '#column-left .chatlist-chat .peer-title custom-emoji-element'], chat: ['#column-center .chat-info .peer-title img'] }, // VERIFY (unverified guess)
+    names:    { list: ['#column-left .chatlist-chat .peer-title img', '#column-left .chatlist-chat .peer-title custom-emoji-element'], chat: [] }, // VERIFY (unverified guess)
+    titles:   { list: [], chat: ['#column-center .chat-info .peer-title img'] },           // VERIFY (unverified guess)
     previews: { list: ['#column-left .chatlist-chat .dialog-subtitle img', '#column-left .chatlist-chat .dialog-subtitle custom-emoji-element'], chat: [] }, // VERIFY (unverified guess)
     messages: { list: [], chat: ['#column-center .bubble .message img', '#column-center .bubble .message custom-emoji-element', '#column-center .bubble .reply-content img'] }, // VERIFY (unverified guess)
   },

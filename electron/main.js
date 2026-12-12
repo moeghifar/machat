@@ -1,5 +1,5 @@
 // Main process: one frameless window, the shell from dist/ over app://, one WebContentsView per account under the top bar.
-import { app, BrowserWindow, protocol, net, safeStorage, utilityProcess, screen, ipcMain, clipboard, ClipboardItem, nativeImage } from 'electron';
+import { app, BrowserWindow, WebContentsView, protocol, net, safeStorage, utilityProcess, screen, ipcMain, clipboard, ClipboardItem, nativeImage } from 'electron';
 import { createHash } from 'node:crypto';
 import { makeClips } from './clip.js';
 import fs from 'node:fs';
@@ -21,6 +21,7 @@ import { makeAccounts } from './accounts.js';
 import { registerIpc } from './ipc.js';
 import { winAct, fitBounds, overrideServiceUrls, migrateUserData } from './util.js';
 import { censorOk } from './caps.js';
+import { makeUpdater } from './update.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -62,7 +63,11 @@ const sec = makeSecrets({
   backend: () => (process.platform === 'linux' ? safeStorage.getSelectedStorageBackend() : 'os'),
 });
 
-const sendShell = (name, v) => { if (win && !win.isDestroyed()) win.webContents.send('mc:' + name, v); }; // quit: the agent exits after the window
+let menuView = null; // floating censor menu (censorMenu below)
+const sendShell = (name, v) => { // quit: the agent exits after the window
+  if (win && !win.isDestroyed()) win.webContents.send('mc:' + name, v);
+  if (name === 'settings' && menuView && !menuView.webContents.isDestroyed()) menuView.webContents.send('mc:settings', v);
+};
 const pageState = () => ({ ...settings.blur, focused: state.focused && !state.locked, n: settings.ai.n, panel: settings.panel_open,
   agent: state.agent.listen || state.agent.queue || state.agent.watch, queue: state.agent.queue, watch: state.agent.watch, auto: !!state.agent.auto });
 
@@ -132,7 +137,36 @@ const accts = makeAccounts({
       .then((r) => console.log('SELFCHECK', a.service, a.id, r)), 3000));
   },
 });
-const ipc = registerIpc({ win: () => win, state, sec, unlock, lockNow, settings: () => settings, commit, accts, toggleBlur, winState, winAction,
+let updater = null; // in-app updater, set once ready on builds that support it (update.js canAutoUpdate)
+// Censor menu: a transparent view stacked over the account view, loading the shell at #censor-menu. The chat under it
+// stays visible and live. Closes on Escape, on losing focus (a click in the chat), or from the shell's caret.
+let menuRect = {};
+function censorMenu(open, rect) {
+  if (!open) {
+    if (menuView?.getVisible()) { menuView.setVisible(false); sendShell('censor-menu', false); }
+    return;
+  }
+  if (!menuView) {
+    menuView = new WebContentsView({ webPreferences: { preload: path.join(ROOT, 'electron', 'preload-shell.cjs'), sandbox: true, contextIsolation: true, devTools: DEVTOOLS } });
+    menuView.setBackgroundColor('#00000000');
+    menuView.webContents.on('blur', () => censorMenu(false));
+    menuView.webContents.on('will-navigate', (e) => e.preventDefault());
+    menuView.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    menuView.webContents.loadURL(SHELL + '#censor-menu');
+  }
+  if (state.locked) return;
+  const r = (menuRect = { ...menuRect, ...rect }); // the shell sends the place, the menu its own height
+  // A height-only report (the menu re-rendering after a Settings change) resizes an open menu, never opens a closed one.
+  if (rect && !('x' in rect) && !menuView.getVisible()) return;
+  const n = (v, d) => (Number.isFinite(v) ? Math.round(v) : d);
+  const [w, h] = win.getContentSize();
+  const width = Math.min(n(r.width, 340), w), height = Math.min(n(r.height, 480), h);
+  menuView.setBounds({ x: Math.max(0, Math.min(n(r.x, 0), w - width)), y: Math.max(0, n(r.y, 56)), width, height });
+  win.contentView.addChildView(menuView); // re-adding moves it to the top, over any account view
+  menuView.setVisible(true);
+  menuView.webContents.focus();
+}
+const ipc = registerIpc({ win: () => win, censorMenu, menuWc: () => menuView?.webContents, state, sec, unlock, lockNow, settings: () => settings, commit, accts, toggleBlur, winState, winAction, updater: () => updater,
   userData: app.getPath('userData'), sendShell, anthropicBase: DEVTOOLS ? process.env.ANTHROPIC_BASE_URL : undefined });
 
 // ---------- clipboard history (memory only) + performance readout ----------
@@ -205,7 +239,7 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 app.on('window-all-closed', () => quit('window-all-closed'));
 
 // One shutdown path (signals, close button, win_close): hide, kill the agent, flush every account session, quit. Capped at 5 s.
-function quit(why = 'close') {
+function quit(why = 'close', finish = () => app.quit()) {
   if (state.quitting) return;
   state.quitting = true; // accounts.js stops reloading dead pages
   const t0 = Date.now();
@@ -224,7 +258,7 @@ function quit(why = 'close') {
   const gone = new Promise((r) => app.once('child-process-gone', (_e, d) => r(`flush cut short (${d.type} process gone)`)));
   Promise.race([flush, gone, new Promise((r) => setTimeout(r, 500, 'flush timed out'))]).then((r) => {
     console.error(`machat: ${why}: storage ${r} in ${Date.now() - t0} ms, exiting`);
-    app.quit();
+    finish();
   });
 }
 
@@ -267,7 +301,7 @@ app.whenReady().then(() => {
     const s = winState(), j = JSON.stringify(s);
     if (j !== last) { last = j; sendShell('window-state', s); }
   };
-  for (const ev of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore']) win.on(ev, () => { accts.layout(); emitState(); });
+  for (const ev of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore']) win.on(ev, () => { accts.layout(); emitState(); censorMenu(false); });
   win.on('focus', () => { state.focused = true; state.awaySince = null; accts.push(); });
   win.on('blur', () => { ipc.stopAgent(); state.focused = false; state.awaySince = Date.now(); accts.push(); });
   win.on('minimize', () => { if (settings.lock.on_minimize) autoLock(); });
@@ -277,6 +311,9 @@ app.whenReady().then(() => {
     if (m > 0 && state.awaySince !== null && Date.now() - state.awaySince >= m * 60_000) autoLock();
   }, 5000).unref();
   win.loadURL(SHELL);
+  // Update now: download, then the normal shutdown (sessions flushed) and the installer, which restarts Machat.
+  makeUpdater({ app, send: sendShell, quit: (finish) => quit('update', finish) })
+    .then((u) => { updater = u; }, (e) => console.error('machat: updater unavailable:', e?.message ?? e));
   if (process.env.MACHAT_SCENARIO && !app.isPackaged) win.webContents.once('did-finish-load', () => import('./scenario.js').then((s) => s.runScenario({
     win: () => win, accts, cmds: ipc.cmds, settings: () => settings, state, sec, settingsFile: SETTINGS, out: process.env.MACHAT_SCENARIO_OUT,
     mode: process.env.MACHAT_SCENARIO, exit: process.env.MACHAT_SCENARIO_EXIT, acct: +process.env.MACHAT_SCENARIO_ACCT, quit,

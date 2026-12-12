@@ -7,6 +7,13 @@ import { validateAuto } from './autoreply.js';
 
 export const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5'];
 export const BLUR_MODES = ['blur', 'solid', 'scramble', 'glyph', 'bars', 'halftone', 'pixel']; // = MC.MODES in inject/blur.js
+export const PARTS = { list: ['name', 'photo', 'message'], chat: ['title', 'name', 'photo', 'message', 'media'] };
+export const partFlags = (v) => Object.fromEntries(Object.entries(PARTS).flatMap(([c, ps]) => ps.map((p) => [c + '_' + p, v])));
+// Files from before the parts (v0.0.4 and older): one switch per category, for both columns.
+const OLD_CATS = { names: ['list_name', 'chat_title', 'chat_name'], avatars: ['list_photo', 'chat_photo'], previews: ['list_message'], messages: ['chat_message', 'chat_media'], media: ['chat_media'] };
+function migrateBlur(b) {
+  for (const [old, parts] of Object.entries(OLD_CATS)) if (b[old] === false) for (const p of parts) if (b[p] === undefined) b[p] = false;
+}
 export const TONES = ['neutral', 'friendly', 'formal', 'concise'];
 export const PREF_MAX = 1000;
 export const LOCK_METHODS = ['pin', 'password'];
@@ -18,7 +25,8 @@ const PROVIDERS = ['anthropic', 'openai'];
 
 export const defaults = () => ({
   accounts: [],
-  blur: { enabled: true, names: true, avatars: true, previews: true, messages: true, media: true, hover_reveal: true, typing: true, mode: 'blur', color: '#f5c542', list: true, chat: true },
+  // list/chat: is that column censored at all. <col>_<part>: what in it (PARTS; = MC.PARTS in inject/blur.js).
+  blur: { enabled: true, ...partFlags(true), hover_reveal: true, typing: true, mode: 'blur', color: '#f5c542', list: true, chat: true },
   ai: { provider: 'anthropic', model: MODELS[0], base_url: '', oai_model: '', n: 50, mask: false, audit_content: false, tone: 'neutral', instructions: '', context: '' },
   lock: { enabled: false, on_start: true, idle_min: 0, method: 'pin', on_minimize: false, anim: true, style: 'classic' },
   // Auto-assist (Phase 4b). The on/off toggles are runtime-only in main, never saved.
@@ -47,6 +55,7 @@ const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 // Merge a parsed file over the defaults; wrong-typed fields are a reject (like serde), not a reset.
 function fill(raw) {
   if (!isObj(raw)) return null;
+  if (isObj(raw.blur)) migrateBlur(raw.blur);
   const d = defaults();
   for (const k of ['blur', 'ai', 'lock', 'agent', 'autoreply', 'perf', 'clip']) {
     if (raw[k] === undefined) continue;

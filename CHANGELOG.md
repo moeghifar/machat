@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 — 2026-12-12
 
+- In-app updates: a ribbon offers the new version and installs it on restart.
+- Censor works in every app (WhatsApp, Telegram, Instagram, Discord, Slack, Mattermost) with the same parts: chat list (title, name, photo, message) and open chat (title, name, photo, message, media).
+- The censor menu floats over the chat, so the chat stays visible and live while you change options. Fixed the caret arrow and the menu opening on its own after a Settings change.
+- Fixed: Settings changes were not saved (blur style stuck on halftone).
+- More than 4 accounts stack into overlapping icons on the left; hover to fan them out and pick one.
+- Dependabot checks npm packages and GitHub Actions for security updates.
 - Censor now works on Mattermost (names, avatars, messages and media in the sidebar, channel and threads).
 - Top-bar account tiles: the mouse wheel scrolls them sideways, faded edges show more tiles, and the open account scrolls into view.
 

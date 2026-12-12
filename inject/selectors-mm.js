@@ -10,7 +10,11 @@ MC.SEL = {
   blur: {
     names: {
       list: [`${L} .SidebarChannelLinkLabel`, `${L} .SidebarLink .Avatar + span`],
-      chat: [...inC('.post__header .user-popover'), ...inC('.post__header .post__header-name'), '#channelHeaderTitle', '.channel-header__top .heading'],
+      chat: [...inC('.post__header .user-popover'), ...inC('.post__header .post__header-name')],
+    },
+    titles: {
+      list: [],
+      chat: ['#channelHeaderTitle', '.channel-header__top .heading'],
     },
     avatars: {
       list: [`${L} .SidebarLink .Avatar`, `${L} .SidebarLink .status-wrapper img`],

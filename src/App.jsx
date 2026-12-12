@@ -6,6 +6,7 @@ import Lock from "./Lock.jsx";
 import Home from "./Home.jsx";
 import Clips from "./Clips.jsx";
 import Files from "./Files.jsx";
+import UpdateRibbon from "./UpdateRibbon.jsx";
 import { api, on } from "./ipc.js";
 import { censorOk } from "../electron/caps.js";
 
@@ -27,13 +28,19 @@ export default function App() {
   const [accts, setAccts] = createSignal({ accounts: [], active: null, live: [] });
   const [removing, setRemoving] = createSignal(null); // account awaiting remove confirmation
   const [clipOpen, setClipOpen] = createSignal(false); // clipboard history popover
+  const [censorOpen, setCensorOpen] = createSignal(false); // top-bar censor menu
   const [filesOpen, setFilesOpen] = createSignal(false); // download file manager
-  const [upd, setUpd] = createSignal(null); // { current, latest, newer } from GitHub; the pill shows when newer
+  const [upd, setUpd] = createSignal(null); // { current, latest, newer, auto } from main; the ribbon shows when newer
+  const [uphase, setUphase] = createSignal(null); // in-app update progress from main: { phase, percent?, error? }
+  const [later, setLater] = createSignal(null); // the version "Later" was clicked for: hidden until a newer one
+  const ribbon = () => !!upd()?.newer && later() !== upd().latest && !locked() && !leaving();
+  // auto: download and install in the app (Machat restarts). Otherwise (macOS, portable, dev): the release page.
+  const getUpdate = () => (upd()?.auto ? quiet(api.installUpdate().catch((e) => setUphase({ phase: "error", error: String(e) }))) : quiet(api.openRelease(upd()?.latest)));
   const checkUpdate = () => api.checkUpdate().then((u) => { setUpd(u); return u; });
   const locked = () => lockInfo().locked;
   const activeSvc = () => accts().accounts.find((a) => a.id === accts().active)?.service;
   // Nothing stays open over the lock screen: popovers, Settings and the remove dialog close when it locks.
-  createEffect(() => { if (locked()) { setClipOpen(false); setSettingsOpen(false); setFilesOpen(false); setRemoving(null); } });
+  createEffect(() => { if (locked()) { setClipOpen(false); setCensorOpen(false); setSettingsOpen(false); setFilesOpen(false); setRemoving(null); } });
   const [leaving, setLeaving] = createSignal(false); // the lock screen's exit animation is playing over the unlocked app
 
   const refreshLock = async () => setLockInfo(await api.lockStatus());
@@ -63,6 +70,7 @@ export default function App() {
   // Home covers the content hole when asked for, and whenever no account is active.
   const homeShown = () => !settingsOpen() && !filesOpen() && (home() || !accts().active);
   // Main hides the account view while an overlay (settings, home, lock, dialog) is open.
+  createEffect(() => quiet(api.setRibbon(ribbon()))); // main moves the account view down by the ribbon height
   createEffect(() => quiet(api.setOverlay(settingsOpen() || filesOpen() || homeShown() || locked() || leaving() || !!removing() || clipOpen())));
 
   async function lockNow() {
@@ -102,6 +110,7 @@ export default function App() {
       on("agent", setAgent),
       on("agent:suggestion", (s) => setSuggs((l) => [s, ...l].slice(0, 10))),
       on("accounts", setAccts),
+      on("update", setUphase),
     ];
     onCleanup(() => {
       window.removeEventListener("keydown", onKey);
@@ -110,7 +119,7 @@ export default function App() {
   });
 
   return (
-    <div class="shell" classList={{ "panel-open": !!settings()?.panel_open }} data-testid="shell">
+    <div class="shell" classList={{ "panel-open": !!settings()?.panel_open, "has-ribbon": ribbon() }} data-testid="shell">
       <Show when={settings()} fallback={<header class="topbar" />}>
         <TopBar
           accounts={accts().accounts} active={accts().active}
@@ -119,22 +128,26 @@ export default function App() {
           onSelect={openAccount}
           onRemove={askRemove}
           onBlur={() => quiet(api.toggleBlur())}
-          onColumn={(col, v) => quiet(update((d) => { d.blur[col] = v; d.blur.enabled = d.blur.list && d.blur.chat; }))}
+          censorOpen={censorOpen()} onCensorOpen={setCensorOpen}
+          onCensor={(fn) => quiet(update((d) => { fn(d.blur); d.blur.enabled = d.blur.list && d.blur.chat; }))}
           onPanel={() => quiet(api.setPanel(!settings().panel_open))}
           onLock={lockNow}
           onSettings={() => { setFilesOpen(false); setSettingsOpen(!settingsOpen()); }}
           clipOpen={clipOpen()} onClip={() => setClipOpen(!clipOpen())}
-          update={upd()} onUpdate={() => quiet(api.openRelease(upd()?.latest))}
+          update={ribbon() ? null : upd()} onUpdate={getUpdate} /* the pill stays after Later */
           filesOpen={filesOpen()} onDownloads={() => { setSettingsOpen(false); setFilesOpen(!filesOpen()); }}
           locked={locked() || leaving()}
         />
+        <Show when={ribbon()}>
+          <UpdateRibbon upd={upd()} phase={uphase()} onGet={getUpdate} onLater={() => setLater(upd().latest)} />
+        </Show>
         <Show when={clipOpen() && !locked()}>
           <Clips watch={settings().clip.watch} onClose={() => setClipOpen(false)} />
         </Show>
         <main class="content" aria-label="Chat view">
           <Show when={settingsOpen()}>
             <Settings settings={settings} update={update} agent={agent} hasKey={hasKey} setHasKey={setHasKey}
-              lockInfo={lockInfo} refreshLock={refreshLock} update={upd} checkUpdate={checkUpdate} pinAsk={pinAsk} aiAsk={aiAsk} onClose={() => setSettingsOpen(false)} />
+              lockInfo={lockInfo} refreshLock={refreshLock} updInfo={upd} checkUpdate={checkUpdate} onGetUpdate={getUpdate} pinAsk={pinAsk} aiAsk={aiAsk} onClose={() => setSettingsOpen(false)} />
           </Show>
           <Show when={filesOpen()}>
             <Files onClose={() => setFilesOpen(false)} />

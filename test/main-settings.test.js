@@ -51,7 +51,7 @@ test('missing or corrupt gives defaults and overwrite stays parseable', () => {
   assert.deepEqual(load(p), defaults());
   const s = { ...defaults(), panel_open: true };
   save(p, s);
-  s.blur.names = false;
+  s.blur.chat_title = false;
   save(p, s);
   assert.deepEqual(JSON.parse(fs.readFileSync(p, 'utf8')), s);
 });
@@ -162,9 +162,19 @@ test('every censor style validates, and matches the modes blur.js knows', async 
 
 test('censor and AI are off for services without selectors; main and the shell both use caps.js', async () => {
   const { censorOk, aiOk } = await import('../electron/caps.js');
-  assert.deepEqual(['whatsapp', 'telegram', 'discord', 'slack', 'mattermost', undefined].map(censorOk), [true, true, false, false, true, true]);
+  assert.deepEqual(['whatsapp', 'telegram', 'discord', 'slack', 'mattermost', undefined].map(censorOk), [true, true, true, true, true, true]);
   assert.deepEqual(['whatsapp', 'telegram', 'discord'].map(aiOk), [true, false, false]);
   const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.match(read('electron/main.js'), /function toggleBlur\(\) \{\n[^\n]*\n\s*if \(!censorOk\(svc\)\) return/);
   assert.match(read('src/App.jsx'), /if \(!censorOk\(activeSvc\(\)\)\) return/);
+});
+
+test('censor parts: every part defaults on; an old per-category switch carries over to its parts', () => {
+  for (const k of ['list_name', 'list_photo', 'list_message', 'chat_title', 'chat_name', 'chat_photo', 'chat_message', 'chat_media']) assert.equal(defaults().blur[k], true, k);
+  const p = tmp('old-cats');
+  fs.writeFileSync(p, JSON.stringify({ blur: { names: false, avatars: true, messages: false } }));
+  const b = load(p).blur;
+  assert.deepEqual([b.list_name, b.chat_title, b.chat_name, b.chat_message], [false, false, false, false]);
+  assert.deepEqual([b.list_photo, b.chat_photo, b.list_message], [true, true, true]);
+  assert.equal('names' in b, false, 'old keys are dropped');
 });

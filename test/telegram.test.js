@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { load } from './helper.js';
 
-const on = { enabled: true, names: true, avatars: true, previews: true, messages: true, media: true, hover_reveal: true, mode: 'blur', color: '#f5c542', list: true, chat: true };
-const f = (d, s) => d.defaultView.getComputedStyle(d.querySelector(s)).getPropertyValue('-webkit-text-fill-color') === 'rgba(0, 0, 0, 0)' ? 'blur' : 'none';
+const on = { enabled: true, list_name: true, list_photo: true, list_message: true, chat_title: true, chat_name: true, chat_photo: true, chat_message: true, chat_media: true, hover_reveal: true, mode: 'blur', color: '#f5c542', list: true, chat: true };
+const f = (d, s) => (/blur/.test(d.defaultView.getComputedStyle(d.querySelector(s)).filter) ? 'blur' : 'none'); // blur mode filters the text element
 const off = { ...on, enabled: false, list: false, chat: false };
 
 test('telegram: text only (no bubble), mentions, links, quoted replies and emoji stay censored', () => {

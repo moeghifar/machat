@@ -16,7 +16,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 const SHELL = 'app://shell/';
 // Usable while locked; everything else is default-deny behind the lock.
-const OPEN = new Set(['set_theme', 'get_settings', 'lock_status', 'unlock', 'lock_now', 'window_state', 'window_max_action', 'win_minimize', 'win_close']);
+const OPEN = new Set(['set_side', 'set_theme', 'get_settings', 'lock_status', 'unlock', 'lock_now', 'window_state', 'window_max_action', 'win_minimize', 'win_close']);
+const MENU_CMDS = new Set(['get_settings', 'set_settings', 'set_side']); // all the floating censor menu may call
 const ASK_AI = 'globalThis.__machatLib&&__machatLib.onAskAi&&__machatLib.onAskAi()';
 
 // m: { win(), state, sec, unlock(pin), lockNow(), settings(), commit(s), accts, toggleBlur(), winState(), winAction(f11), userData, sendShell(name, v), anthropicBase }
@@ -257,6 +258,9 @@ export function registerIpc(m) {
       if (open && m.state.active) evalIn(m.state.active, ASK_AI); // WhatsApp only; elsewhere the hook is absent
     },
     set_overlay: ({ open }) => { m.state.overlay = !!open; m.accts.layout(); },
+    set_ribbon: ({ open }) => { m.state.ribbon = !!open; m.accts.layout(); },
+    // Censor menu: its own transparent view over the account view, so the chat stays live under it. rect from the shell's caret.
+    set_side: ({ open, rect }) => m.censorMenu(!!open, rect),
     get_last_context: () => ai.ctx,
     ai_cancel: () => { ai.ctl?.abort(); },
     ai_ask: ({ preset, text = '', lang, tpl }) => runAsk({ preset, text, lang, tpl }, true),
@@ -321,7 +325,16 @@ export function registerIpc(m) {
     },
     rename_account: ({ id, name }) => m.accts.rename(id, name),
     // App-wide: drives prefers-color-scheme in the shell and in every account page.
-    check_update: () => checkUpdate(app.getVersion()),
+    // The in-app updater when this build has one, else the GitHub check (the shell then opens the release page).
+    // MACHAT_FAKE_UPDATE=x.y.z (unpackaged runs only) shows the banner as a preview.
+    check_update: () => (!app.isPackaged && process.env.MACHAT_FAKE_UPDATE
+      ? { current: app.getVersion(), latest: process.env.MACHAT_FAKE_UPDATE, newer: true, auto: false }
+      // A release without latest*.yml (built before in-app update) fails the updater: the GitHub check still finds it.
+      : m.updater?.() ? m.updater().check().catch(() => checkUpdate(app.getVersion())) : checkUpdate(app.getVersion())),
+    install_update: () => {
+      if (!m.updater?.()) throw new Error('in-app update is not available in this build');
+      m.updater().install();
+    },
     app_version: () => app.getVersion(),
     // Only this repo's release pages, never a URL from the renderer as-is.
     open_release: ({ version }) => shell.openExternal(/^\d+\.\d+\.\d+$/.test(version ?? '') ? `${RELEASES}/tag/v${version}` : `${RELEASES}/latest`),
@@ -379,7 +392,9 @@ export function registerIpc(m) {
 
   async function handle(e, cmd, args) {
     const win = m.win();
-    if (e.sender !== win?.webContents || e.senderFrame !== win.webContents.mainFrame || !e.senderFrame.url.startsWith(SHELL)) return { err: 'forbidden' };
+    const menu = m.menuWc?.();
+    const fromMenu = !!menu && e.sender === menu && e.senderFrame === menu.mainFrame && e.senderFrame.url.startsWith(SHELL);
+    if (fromMenu ? !MENU_CMDS.has(cmd) : (e.sender !== win?.webContents || e.senderFrame !== win.webContents.mainFrame || !e.senderFrame.url.startsWith(SHELL))) return { err: 'forbidden' };
     if (m.state.locked && !OPEN.has(cmd)) return { err: 'locked' };
     const f = Object.hasOwn(CMDS, cmd) ? CMDS[cmd] : null;
     if (!f) return { err: 'not yet' };

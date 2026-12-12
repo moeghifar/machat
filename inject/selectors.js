@@ -39,8 +39,10 @@ MC.SEL = {
     names: {
       list: ['#pane-side span[title][dir="auto"]'], // VERIFY against live page
       // Group chats: the sender's name above a bubble is span[data-testid="author"] (role=button), seen live 2026-11.
-      chat: ['#main header span[dir="auto"]', '[data-pre-plain-text] ~ * span[dir="auto"][aria-label]', '#main [data-testid="author"]', '#main [role="row"] span[role="button"][dir="auto"]'], // VERIFY against live page
+      chat: ['[data-pre-plain-text] ~ * span[dir="auto"][aria-label]', '#main [data-testid="author"]', '#main [role="row"] span[role="button"][dir="auto"]'], // VERIFY against live page
     },
+    // The open chat's name in its header (Censor menu > Open chat > Chat title).
+    titles: { list: [], chat: ['#main header span[dir="auto"]'] }, // VERIFY against live page
     avatars: {
       // Pictures with a status ring or a disappearing-messages badge are <svg><image>, not <img> (seen live 2026-11).
       list: ['#pane-side img', '#pane-side svg image', '#pane-side [data-icon="default-user"]', '#pane-side [data-icon="default-group"]'], // VERIFY against live page
@@ -65,7 +67,8 @@ MC.SEL = {
   },
   // Pictures inside text (emoji): filtered like media, under the category of the text they sit in.
   inline: {
-    names:    { list: ['#pane-side span[dir="auto"] img'], chat: ['#main header span[dir="auto"] img'] }, // VERIFY against live page
+    names:    { list: ['#pane-side span[dir="auto"] img'], chat: [] },
+    titles:   { list: [], chat: ['#main header span[dir="auto"] img'] }, // VERIFY against live page
     previews: { list: ['#pane-side span[title] img', '#pane-side [role="gridcell"] span[dir="ltr"] img'], chat: [] }, // VERIFY against live page
     messages: { list: [], chat: ['#main span.selectable-text img', '#main [data-pre-plain-text] span img', '#main [aria-label^="Quoted"] img[alt]', '#main img.emoji'] }, // VERIFY against live page
   },

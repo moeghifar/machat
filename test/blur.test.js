@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { load, frame } from './helper.js';
 
-const all = { enabled: true, names: true, avatars: true, previews: true, messages: true, media: true, hover_reveal: true, mode: 'blur', color: '#f5c542', list: true, chat: true };
+const all = { enabled: true, list_name: true, list_photo: true, list_message: true, chat_title: true, chat_name: true, chat_photo: true, chat_message: true, chat_media: true, hover_reveal: true, mode: 'blur', color: '#f5c542', list: true, chat: true };
 const COLS = ['list', 'chat'];
 // Every selector of one category, with the html class of its column.
 const sels = (MC, cat) => COLS.flatMap((col) => MC.SEL.blur[cat][col].map((s) => ['html.mc-' + col + ' ' + s, col, s]));
@@ -11,12 +11,15 @@ const has = (css, full) => css.includes(full + ',') || css.includes(full + ' {')
 
 test('blurCss includes enabled categories and omits disabled ones', () => {
   const { MC } = load();
-  for (const cat of ['names', 'avatars', 'previews', 'messages', 'media']) {
-    const css = MC.blurCss({ ...all, [cat]: false });
-    for (const c of ['names', 'avatars', 'previews', 'messages', 'media']) {
-      for (const [full] of sels(MC, c)) assert.equal(has(css, full), c !== cat, `${cat}/${c}/${full}`);
+  // Each censor-menu part switches exactly its own categories, in its own column.
+  for (const [col, parts] of Object.entries(MC.PARTS)) for (const [part, cats] of Object.entries(parts)) {
+    const css = MC.blurCss({ ...all, [col + '_' + part]: false });
+    for (const [c2, ps] of Object.entries(MC.PARTS)) for (const [p2, cs] of Object.entries(ps)) for (const c of cs) {
+      for (const s of MC.SEL.blur[c]?.[c2] ?? []) assert.equal(has(css, 'html.mc-' + c2 + ' ' + s), !(c2 === col && p2 === part), `${col}_${part} off: ${c2}/${c}/${s}`);
     }
+    assert.ok(cats.length);
   }
+  assert.ok(MC.SEL.blur.titles.chat.length, 'the chat title has its own selectors');
   assert.match(MC.blurCss(all), /filter: blur\(6px\) !important/);
 });
 
@@ -24,7 +27,7 @@ test('hover rule only with hover_reveal, and only inside the column it belongs t
   const { MC } = load();
   const css = MC.blurCss(all);
   assert.match(css, /:not\(\.mc-locked\)[^{]*:hover[^{]*\{ filter: none !important/);
-  assert.match(css, /:hover span\.selectable-text[^{]*\{ -webkit-text-fill-color: currentcolor !important; text-shadow: none !important/);
+  assert.match(css, /:hover span\.selectable-text[^{]*\{ filter: none !important; user-select: auto/);
   assert.doesNotMatch(MC.blurCss({ ...all, hover_reveal: false }), /:hover/);
   assert.match(css, /html\.mc-list:not\(\.mc-locked\) #pane-side \[role="listitem"\]:hover span\[title\]\[dir="auto"\]/);
   assert.doesNotMatch(css, /html\.mc-list:not\(\.mc-locked\) #pane-side \[role="listitem"\]:hover #main/);
@@ -59,35 +62,35 @@ test('the column flags are the truth: colOn follows them, master (enabled) is li
   MC.applyBlur(all);
   assert.deepEqual([c.contains('mc-list'), c.contains('mc-chat'), c.contains('mc-blur')], [true, true, true]);
   // Real computed styles on the fixture: only the list name is covered with just the list switch.
+  const blurred = (s) => /blur/.test(d.defaultView.getComputedStyle(d.querySelector(s)).filter);
   MC.applyBlur({ ...off, list: true });
-  const f = (s) => fill(d, s);
-  assert.equal(f('#pane-side span[title][dir="auto"]'), 'rgba(0, 0, 0, 0)');
-  assert.notEqual(f('#main header span[dir="auto"]'), 'rgba(0, 0, 0, 0)');
+  assert.ok(blurred('#pane-side span[title][dir="auto"]'));
+  assert.ok(!blurred('#main header span[dir="auto"]'));
   MC.applyBlur({ ...off, chat: true });
-  assert.notEqual(f('#pane-side span[title][dir="auto"]'), 'rgba(0, 0, 0, 0)');
-  assert.equal(f('#main header span[dir="auto"]'), 'rgba(0, 0, 0, 0)');
+  assert.ok(!blurred('#pane-side span[title][dir="auto"]'));
+  assert.ok(blurred('#main header span[dir="auto"]'));
 });
 
 // Text is covered by its own glyphs (transparent fill + shadow), never by a filter on a block.
-const fill = (d, s) => d.defaultView.getComputedStyle(d.querySelector(s)).getPropertyValue('-webkit-text-fill-color');
 
-test('blur mode: text uses fill+shadow with no filter, pictures keep the filter, no bubble is targeted', () => {
+test('blur mode: text and pictures get a real filter, no bubble is targeted', () => {
   const { MC, d } = load();
   const css = MC.blurCss(all);
-  // No rule that sets filter may target a text selector, and no rule may target a message bubble block.
+  // No rule may target a message bubble block: the filter lands on text spans and pictures only.
   for (const rule of css.split('}\n')) {
     const [sel, body = ''] = rule.split('{');
-    if (/text-fill-color: transparent/.test(body)) assert.doesNotMatch(body, /filter|opacity|background/, sel);
     assert.doesNotMatch(sel, /data-pre-plain-text\](,|\s*$|\s*\{)/, 'bubble block targeted: ' + sel);
     assert.doesNotMatch(sel, /\.message-(in|out)|\[role="row"\]\s*(,|$)/, sel);
   }
-  assert.match(css, /html\.mc-chat #main span\.selectable-text[^{]*\{ -webkit-text-fill-color: transparent !important; text-shadow: 0 0 14px currentColor !important; user-select: none !important; \}/);
+  // The old transparent-fill + text-shadow cover stayed readable on live pages; text is filtered like halftone now.
+  assert.match(css, /html\.mc-chat #main span\.selectable-text[^{]*\{ filter: blur\(5px\) !important; user-select: none !important; \}/);
+  assert.doesNotMatch(css, /text-shadow/);
   assert.match(css, /html\.mc-chat #main span\.selectable-text img[^{]*\{ filter: blur\(6px\)/, 'inline emoji is filtered');
   assert.match(css, /html\.mc-list #pane-side img[^{]*\{ filter: blur\(6px\)/, 'avatars keep the filter');
   assert.doesNotMatch(css, /blur\(0px\)/, 'the no-op layer-forcing rule is gone');
   // The bubble itself is not a target in the fixture.
   const bubble = d.querySelector('.message-in');
-  assert.notEqual(d.defaultView.getComputedStyle(bubble).getPropertyValue('-webkit-text-fill-color'), 'rgba(0, 0, 0, 0)');
+
   assert.doesNotMatch(d.defaultView.getComputedStyle(bubble).filter, /blur/);
 });
 
@@ -154,7 +157,7 @@ test('notifications stay redacted while any column is censored', () => {
 test('every mode covers and reveals with matching properties', () => {
   const { MC } = load();
   const cases = {
-    blur: [/-webkit-text-fill-color: transparent !important; text-shadow: 0 0 14px currentColor !important/, /-webkit-text-fill-color: currentcolor !important; text-shadow: none !important/],
+    blur: [/filter: blur\(5px\) !important; user-select: none/, /:hover[^{]*\{ filter: none !important; user-select: auto/],
     solid: [/background-color: #12ab34 !important; -webkit-text-fill-color: transparent/, /background-color: transparent !important; -webkit-text-fill-color: currentcolor/],
     glyph: [/-webkit-text-security: square !important; user-select: none/, /:hover[^{]*\{ -webkit-text-security: none !important; user-select: auto/],
     bars: [/background-color: currentColor !important;[^}]*box-decoration-break: clone; user-select: none/, /:hover[^{]*\{ background-color: transparent !important; -webkit-text-fill-color: currentcolor !important; user-select: auto/],

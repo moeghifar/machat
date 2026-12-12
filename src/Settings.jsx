@@ -4,6 +4,7 @@ import { getTheme, setTheme, THEMES } from "./theme.js";
 import { Icon, acctName } from "./TopBar.jsx";
 import Prompts from "./Prompts.jsx";
 import AutoReply from "./AutoReply.jsx";
+import { GROUPS as CENSOR_GROUPS } from "./CensorMenu.jsx";
 
 export const MODES = [
   ["blur", "Blur"],
@@ -57,13 +58,6 @@ function Seg(p) {
   );
 }
 
-const BLUR_CATS = [
-  ["names", "Contact names", "In the chat list and the chat header"],
-  ["previews", "Message previews", "The last-message line in the chat list"],
-  ["avatars", "Profile photos", "Avatars everywhere"],
-  ["messages", "Message text", "Bubbles in the open chat"],
-  ["media", "Photos and videos", "Images, video and canvases"],
-];
 
 export const MODEL_LABEL = { "claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5" };
 
@@ -73,9 +67,9 @@ const scramble = (t) => t.replace(/\S/g, (_, i) => GLYPHS[(i * 7 + t.length) % G
 // A miniature chat page that shows exactly what the censor settings hide, live.
 function CensorPreview(p) {
   const b = () => p.blur;
-  const on = (cat, col) => b()[col] && b()[cat];
-  const cls = (cat, col) => ({ cz: on(cat, col), [`m-${b().mode}`]: on(cat, col), tag: p.focus === cat });
-  const txt = (t, cat, col) => (on(cat, col) && b().mode === "scramble" ? scramble(t) : t);
+  const on = (part, col) => b()[col] && b()[`${col}_${part}`]; // parts: GROUPS in CensorMenu.jsx
+  const cls = (part, col) => ({ cz: on(part, col), [`m-${b().mode}`]: on(part, col), tag: p.focus === `${col}_${part}` });
+  const txt = (t, part, col) => (on(part, col) && b().mode === "scramble" ? scramble(t) : t);
   const rows = [["Rina Putri", "can we move the review?"], ["Team Ops", "deploy passed"], ["Budi", "ok, updating the invite"], ["Mom", "call me tonight"]];
   return (
     <div class="pv" style={{ "--block": b().color }}>
@@ -87,28 +81,28 @@ function CensorPreview(p) {
           <For each={rows}>
             {([nm, m], i) => (
               <div class="mrow" classList={{ sel: i() === 1 }}>
-                <span class="mav" classList={cls("avatars", "list")} />
+                <span class="mav" classList={cls("photo", "list")} />
                 <div class="mtx">
-                  <span class="mnm" classList={{ ...cls("names", "list"), peek: i() === 1 }}>{txt(nm, "names", "list")}</span>
-                  <span class="mpr" classList={{ ...cls("previews", "list"), peek: i() === 1 }}>{txt(m, "previews", "list")}</span>
+                  <span class="mnm" classList={{ ...cls("name", "list"), peek: i() === 1 }}>{txt(nm, "name", "list")}</span>
+                  <span class="mpr" classList={{ ...cls("message", "list"), peek: i() === 1 }}>{txt(m, "message", "list")}</span>
                 </div>
               </div>
             )}
           </For>
         </div>
         <div class="mini-main">
-          <div class="mhd"><span class="mav sm" classList={cls("avatars", "chat")} /><span class="mnm" classList={cls("names", "chat")}>{txt("Team Ops", "names", "chat")}</span></div>
+          <div class="mhd"><span class="mav sm" classList={cls("photo", "chat")} /><span class="mnm" classList={cls("title", "chat")}>{txt("Team Ops", "title", "chat")}</span></div>
           <div class="mbody">
-            <span class="mb" classList={cls("messages", "chat")}>{txt("Deploy build passed, can we ship?", "messages", "chat")}</span>
-            <span class="mimg" classList={cls("media", "chat")} />
-            <span class="mb me" classList={cls("messages", "chat")}>{txt("Ship after QA, 4 pm", "messages", "chat")}</span>
-            <span class="mb" classList={cls("messages", "chat")}>{txt("Great, I'll post the status", "messages", "chat")}</span>
+            <span class="mb" classList={cls("message", "chat")}>{txt("Deploy build passed, can we ship?", "message", "chat")}</span>
+            <span class="mimg" classList={cls("message", "chat")} />
+            <span class="mb me" classList={cls("message", "chat")}>{txt("Ship after QA, 4 pm", "message", "chat")}</span>
+            <span class="mb" classList={cls("message", "chat")}>{txt("Great, I'll post the status", "message", "chat")}</span>
           </div>
           <div class="min">Type a message</div>
         </div>
       </div>
       <p class="hint">
-        {!b().list && !b().chat ? "Censor is off: turn on List or Chat in the top bar." : b().hover_reveal ? "Reveal on hover: the pointed-at chat row shows, then hides again." : "Reveal on hover is off."}
+        {!b().list && !b().chat ? "Censor is off: turn it on with Censor in the top bar." : b().hover_reveal ? "Reveal on hover: the pointed-at chat row shows, then hides again." : "Reveal on hover is off."}
       </p>
     </div>
   );
@@ -394,13 +388,13 @@ export default function Settings(p) {
             <header class="stitle"><h2>Censor</h2><p>Pick what gets hidden and how. The preview on the right follows every change.</p></header>
             <div class="card">
               <div class="gh">Where</div>
-              <Row icon="list" label="Chat list" hint="Same as List in the top bar.">
+              <Row icon="list" label="Chat list" hint="Same as Censor › Chat list in the top bar.">
                 <Switch label="Censor contact list" checked={s().blur.list} testid="blur-list" onChange={(v) => patch((d) => { d.blur.list = v; })} />
               </Row>
-              <Row icon="chat" label="Open chat" hint="Same as Chat in the top bar.">
+              <Row icon="chat" label="Open chat" hint="Same as Censor › Open chat in the top bar.">
                 <Switch label="Censor open chat" checked={s().blur.chat} testid="blur-chat" onChange={(v) => patch((d) => { d.blur.chat = v; })} />
               </Row>
-              <Row icon="all" label="Everything" hint="Both at once (All, or Ctrl+Shift+X). Notifications stay redacted while anything is censored.">
+              <Row icon="all" label="Everything" hint="Both at once (Censor in the top bar, or Ctrl+Shift+X). Notifications stay redacted while anything is censored.">
                 <Switch label="Censor everything" checked={s().blur.enabled} testid="blur-enabled" onChange={(v) => patch((d) => { d.blur.enabled = d.blur.list = d.blur.chat = v; })} />
               </Row>
             </div>
@@ -427,11 +421,18 @@ export default function Settings(p) {
             </div>
             <div class="card">
               <div class="gh">What to hide</div>
-              <For each={BLUR_CATS}>
-                {([k, label, hint]) => (
-                  <Row label={label} hint={hint} hl={focus() === k} onEnter={() => setFocus(k)} onLeave={() => setFocus(null)}>
-                    <Switch label={`Hide ${label.toLowerCase()}`} checked={s().blur[k]} testid={`blur-${k}`} onChange={(v) => patch((d) => { d.blur[k] = v; })} />
-                  </Row>
+              <For each={CENSOR_GROUPS}>
+                {(g) => (
+                  <For each={g.parts}>
+                    {([part, label]) => {
+                      const k = `${g.col}_${part}`;
+                      return (
+                        <Row label={`${g.label}: ${label}`} hl={focus() === k} onEnter={() => setFocus(k)} onLeave={() => setFocus(null)}>
+                          <Switch label={`Hide ${g.label.toLowerCase()} ${label.toLowerCase()}`} checked={s().blur[k]} testid={`blur-${k}`} onChange={(v) => patch((d) => { d.blur[k] = v; })} />
+                        </Row>
+                      );
+                    }}
+                  </For>
                 )}
               </For>
             </div>
@@ -639,11 +640,11 @@ export default function Settings(p) {
               <Row label="Ask where to save" hint="Show the save dialog for every download. Right-click › Save image as… always asks.">
                 <Switch label="Ask where to save" checked={s().download_ask} testid="download-ask" onChange={(v) => patch((d) => { d.download_ask = v; })} />
               </Row>
-              <Row label="Updates" hint={updMsg() || "Machat checks GitHub for a new release at start and every 6 hours, and shows it in the top bar. Nothing is downloaded or installed."}>
+              <Row label="Updates" hint={updMsg() || "Machat checks GitHub for a new release at start and every 6 hours and shows a banner. Nothing downloads until you click Update now; Machat then installs it and restarts. On macOS it opens the download page instead."}>
                 <div class="dir-row">
                   <Switch label="Check for updates" checked={s().update_check} testid="update-check" onChange={(v) => patch((d) => { d.update_check = v; })} />
                   <button type="button" class="btn" data-testid="update-now" onClick={checkNow}>Check now</button>
-                  <Show when={p.update?.()?.newer}><button type="button" class="btn primary" onClick={() => api.openRelease(p.update().latest)}>Get v{p.update().latest}</button></Show>
+                  <Show when={p.updInfo?.()?.newer}><button type="button" class="btn primary" data-testid="update-get-settings" onClick={p.onGetUpdate}>{p.updInfo().auto ? "Update" : "Get"} to v{p.updInfo().latest}</button></Show>
                 </div>
               </Row>
               <Row label="Clipboard history: watch system clipboard" hint="Off: only copies made inside chats are listed. On: anything you copy while Machat is focused. Kept in memory only, cleared when Machat quits.">

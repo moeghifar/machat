@@ -60,6 +60,7 @@ test('layout: panel closed, panel open shrinks the view', () => {
   assert.deepEqual(viewRect(1200, 800, false), { x: 0, y: 48, width: 1200, height: 752 });
   assert.deepEqual(viewRect(1200, 800, true), { x: 0, y: 48, width: 820, height: 752 });
   assert.deepEqual(viewRect(100, 10, true), { x: 0, y: 48, width: 1, height: 1 });
+  assert.deepEqual(viewRect(1200, 800, false, true), { x: 0, y: 84, width: 1200, height: 716 });
 });
 
 test('permissions: notifications and mic/camera for the exact service origin only', () => {

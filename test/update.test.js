@@ -18,3 +18,12 @@ test('checkUpdate: newer, same, bad answers', async () => {
   await assert.rejects(checkUpdate('0.0.3', get({}, false)), /403/);
   await assert.rejects(checkUpdate('0.0.3', get({ tag_name: 'nope' })), /no release/);
 });
+
+test('in-app update only where the installer can run: packaged, not macOS (unsigned), not the portable exe', async () => {
+  const { canAutoUpdate } = await import('../electron/update.js');
+  assert.equal(canAutoUpdate(true, 'linux', {}), true);
+  assert.equal(canAutoUpdate(true, 'win32', {}), true);
+  assert.equal(canAutoUpdate(true, 'win32', { PORTABLE_EXECUTABLE_DIR: 'C:\\x' }), false);
+  assert.equal(canAutoUpdate(true, 'darwin', {}), false);
+  assert.equal(canAutoUpdate(false, 'linux', {}), false);
+});
