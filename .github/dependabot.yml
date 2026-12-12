@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule: { interval: weekly }
     open-pull-requests-limit: 10
+    ignore:
+      - dependency-name: solid-js  # 2.x is a rewrite; vite-plugin-solid 2.x needs solid ^1
+        update-types: [version-update:semver-major]
     groups:
       security-patches:
         applies-to: security-updates
