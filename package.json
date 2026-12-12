@@ -14,7 +14,7 @@
     "dist": "vite build && electron-builder --publish never"
   },
   "devDependencies": {
-    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist": "^5.3.1",
     "@fontsource/geist-mono": "^5.3.0",
     "electron": "45.3.2",
     "electron-builder": "^26.18.0",
