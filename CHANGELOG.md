@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.1 — 2026-12-12
+
+- Dependency updates: Electron 45.6.2, Vite 8.4.2, solid-js 1.9.20, vite-plugin-solid 2.11.17, jsdom, Geist fonts.
+- Release workflow on current GitHub Actions (setup-node 7, upload-artifact 7).
+
 ## v0.1.0 — 2026-12-12
 
 - In-app updates: a ribbon offers the new version and installs it on restart.
