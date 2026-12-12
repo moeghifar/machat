@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with: { merge-multiple: true, path: out }
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: out/*
           generate_release_notes: true
