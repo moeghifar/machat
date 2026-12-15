@@ -78,5 +78,15 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
+  },
+  "overrides": {
+    "tar": "^8.1.8",
+    "cross-spawn": "^7.1.1",
+    "@electron/universal": {
+      "minimatch": "^11.0.8"
+    },
+    "app-builder-lib": {
+      "minimatch": "^11.0.8"
+    }
   }
 }
