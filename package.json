@@ -1,6 +1,6 @@
 {
   "name": "machat",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "A private, focused desktop workspace for WhatsApp, Telegram, Instagram, Discord, Slack and Mattermost",
   "author": "moeghifar",
@@ -40,7 +40,7 @@
       "en-US",
       "id"
     ],
-    "compression": "maximum",
+    "compression": "normal",
     "publish": [
       {
         "provider": "github",
@@ -80,13 +80,15 @@
     "electron-updater": "^6.8.11"
   },
   "overrides": {
-    "tar": "^8.1.8",
+    "tar": "^8.1.9",
+    "semver": "^7.8.6",
+    "parse5": "^8.1.1",
     "cross-spawn": "^7.1.1",
     "@electron/universal": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.25"
     },
     "app-builder-lib": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.25"
     }
   }
 }

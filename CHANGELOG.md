@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.2 — 2026-12-30
+
+- Security: semver 7.8.6 (CVE-2026-137201, used by the in-app updater), tar 8.2.3 (CVE-2026-162009), minimatch 11.0.31 and parse5 8.1.1; `npm audit` reports 0 vulnerabilities.
+- Faster start on Linux: the AppImage is no longer xz-compressed, which took a long time to unpack at every launch.
+- Dependency updates: Electron 45.7.0, Vite 8.4.4, solid-js 1.9.21, jsdom 31.3.0.
+
 ## v0.1.1 — 2026-12-12
 
 - Dependency updates: Electron 45.6.2, Vite 8.4.2, solid-js 1.9.20, vite-plugin-solid 2.11.17, jsdom, Geist fonts.
