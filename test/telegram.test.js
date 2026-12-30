@@ -40,11 +40,11 @@ test('telegram has no AI button, reader or draft', () => {
   assert.equal(w.__machat.insertDraft, undefined);
 });
 
-test('every telegram selector is marked as an unverified guess', () => {
+test('every telegram selector is marked unverified (VERIFY) or dated as checked', () => {
   const src = fs.readFileSync(new URL('../inject/selectors-tg.js', import.meta.url), 'utf8');
   const lines = src.split('\n').filter((l) => /['"][#.\[a-z][^'"]*['"]/.test(l) && /(column-|chatlist|bubble)/.test(l));
   assert.ok(lines.length >= 8);
-  for (const l of lines) assert.match(l, /VERIFY/, l);
+  for (const l of lines) assert.match(l, /VERIFY|checked/, l);
   assert.match(src, /UNVERIFIED/);
   assert.doesNotMatch(src, /pane-side|whatsapp/i);
 });

@@ -56,6 +56,7 @@ export async function runScenario(m) {
   if (['mock', 'mock2', 'winprobe', 'tick', 'tock', 'tg'].includes(m.mode)) return (await import('./scenario-mock.js')).runMock(m);
   if (['ui', 'ui2', 'real', 'real2'].includes(m.mode)) return (await import('./scenario-ui.js')).runUi(m);
   if (m.mode === 'modes') return (await import('./scenario-modes.js')).runModes(m);
+  if (m.mode === 'update') return (await import('./scenario-modes.js')).runUpdate(m);
   if (m.mode === 'menu') return (await import('./scenario-modes.js')).runMenu(m); // censor style switches reach the page
   if (m.mode === 'panel') return (await import('./scenario-panel.js')).runPanel(m);
   if (m.mode === 'tour') return (await import('./scenario-tour.js')).runTour(m); // every screen, both themes, 3 widths

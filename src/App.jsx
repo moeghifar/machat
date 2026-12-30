@@ -35,7 +35,10 @@ export default function App() {
   const [later, setLater] = createSignal(null); // the version "Later" was clicked for: hidden until a newer one
   const ribbon = () => !!upd()?.newer && later() !== upd().latest && !locked() && !leaving();
   // auto: download and install in the app (Machat restarts). Otherwise (macOS, portable, dev): the release page.
-  const getUpdate = () => (upd()?.auto ? quiet(api.installUpdate().catch((e) => setUphase({ phase: "error", error: String(e) }))) : quiet(api.openRelease(upd()?.latest)));
+  // One download at a time, whichever button (ribbon, top-bar pill, Settings) asked.
+  const busyUpd = () => ["downloading", "installing"].includes(uphase()?.phase);
+  const getUpdate = () => (busyUpd() ? undefined : upd()?.auto ? quiet(api.installUpdate().catch((e) => onUphase({ phase: "error", error: String(e) }))) : quiet(api.openRelease(upd()?.latest)));
+  const onUphase = (v) => { setUphase(v); setLater(null); }; // progress and errors bring the ribbon back after Later
   const checkUpdate = () => api.checkUpdate().then((u) => { setUpd(u); return u; });
   const locked = () => lockInfo().locked;
   const activeSvc = () => accts().accounts.find((a) => a.id === accts().active)?.service;
@@ -110,7 +113,7 @@ export default function App() {
       on("agent", setAgent),
       on("agent:suggestion", (s) => setSuggs((l) => [s, ...l].slice(0, 10))),
       on("accounts", setAccts),
-      on("update", setUphase),
+      on("update", onUphase),
     ];
     onCleanup(() => {
       window.removeEventListener("keydown", onKey);
